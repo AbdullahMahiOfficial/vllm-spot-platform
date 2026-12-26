@@ -1,0 +1,86 @@
+﻿apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vllm-spot-router-config
+  namespace: default
+data:
+  config.yaml: |
+    router:
+      primary_pool: gpu-spot
+      fallback_pool: cpu-queue
+      metrics_port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm-spot-router
+  namespace: default
+  labels:
+    app: vllm-spot-router
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: vllm-spot-router
+  template:
+    metadata:
+      labels:
+        app: vllm-spot-router
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/metrics"
+        prometheus.io/port: "8080"
+    spec:
+      containers:
+        - name: router
+          image: vllm-spot-router:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: ROUTER_CONFIG
+              value: /etc/router/config.yaml
+          volumeMounts:
+            - name: config
+              mountPath: /etc/router
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 15
+      volumes:
+        - name: config
+          configMap:
+            name: vllm-spot-router-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vllm-spot-router
+  namespace: default
+  labels:
+    app: vllm-spot-router
+spec:
+  type: ClusterIP
+  selector:
+    app: vllm-spot-router
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

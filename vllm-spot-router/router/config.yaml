@@ -1,0 +1,5 @@
+strategy:
+  primary_pool: gpu-spot
+  fallback_pool: cpu-queue
+  preemption_grace_seconds: 30
+  health_check_path: /health
