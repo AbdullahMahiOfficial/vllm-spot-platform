@@ -1,4 +1,4 @@
-﻿apiVersion: v1
+apiVersion: v1
 kind: ConfigMap
 metadata:
   name: vllm-spot-router-config
@@ -33,7 +33,7 @@ spec:
     spec:
       containers:
         - name: router
-          image: vllm-spot-router:latest
+          image: vllmrtacr6791.azurecr.io/vllm-spot-router:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
