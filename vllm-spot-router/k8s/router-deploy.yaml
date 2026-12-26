@@ -34,7 +34,7 @@ spec:
       containers:
         - name: router
           image: vllmrtacr6791.azurecr.io/vllm-spot-router:latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - containerPort: 8080
               name: http
