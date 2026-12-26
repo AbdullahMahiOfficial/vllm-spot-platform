@@ -94,3 +94,9 @@ def metrics() -> str:
         f'vllm_spot_evictions_total {state["spot_evictions_total"]}',
     ]
     return "\n".join(lines) + "\n"
+
+from fastapi.responses import FileResponse
+
+@app.get('/', include_in_schema=False)
+def dashboard():
+    return FileResponse('dashboard.html')

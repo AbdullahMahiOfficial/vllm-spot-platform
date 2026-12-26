@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>vLLM Spot Router — Live Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #0f172a; color: #e2e8f0; min-height: 100vh; padding: 32px 20px; }
+    .container { max-width: 960px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; flex-wrap: wrap; gap: 12px; }
+    h1 { font-size: 24px; font-weight: 700; color: #f8fafc; }
+    .subtitle { font-size: 13px; color: #94a3b8; margin-top: 4px; }
+    .badge { padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+    .badge-ok { background: #064e3b; color: #34d399; border: 1px solid #059669; }
+    .badge-warn { background: #451a03; color: #fbbf24; border: 1px solid #d97706; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; }
+    .label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 8px; }
+    .value { font-size: 28px; font-weight: 700; color: #f8fafc; }
+    .value-blue { color: #38bdf8; }
+    .value-green { color: #4ade80; }
+    .value-amber { color: #fbbf24; }
+    .panel { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; }
+    .panel h2 { font-size: 15px; margin-bottom: 12px; color: #cbd5e1; }
+    pre { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 14px; font-size: 12px; color: #7dd3fc; overflow-x: auto; line-height: 1.5; }
+    .footer { margin-top: 20px; font-size: 12px; color: #64748b; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>vLLM Spot Router</h1>
+        <div class="subtitle">Azure AKS Live Status &amp; Prometheus Metrics Dashboard</div>
+      </div>
+      <div id="status-badge" class="badge badge-warn">Loading...</div>
+    </header>
+    <div class="grid">
+      <div class="card"><div class="label">Active Pool</div><div id="active-pool" class="value value-blue">-</div></div>
+      <div class="card"><div class="label">Total Requests</div><div id="req-total" class="value">0</div></div>
+      <div class="card"><div class="label">Spot Requests</div><div id="req-spot" class="value value-green">0</div></div>
+      <div class="card"><div class="label">Fallback (CPU)</div><div id="req-fallback" class="value value-amber">0</div></div>
+      <div class="card"><div class="label">Spot Evictions</div><div id="evictions" class="value">0</div></div>
+    </div>
+    <div class="panel">
+      <h2>Live Prometheus Metrics (/metrics)</h2>
+      <pre id="metrics-raw">Fetching metrics...</pre>
+    </div>
+    <div class="footer">Auto-refreshes every 2 seconds &bull; Last updated: <span id="last-updated">-</span></div>
+  </div>
+  <script>
+    function parseMetric(text, name) {
+      const re = new RegExp("^" + name + "\\\\s+([0-9.]+)$", "m");
+      const m = text.match(re);
+      return m ? m[1] : "0";
+    }
+    async function refresh() {
+      try {
+        const [hRes, mRes] = await Promise.all([fetch("/health"), fetch("/metrics")]);
+        const health = await hRes.json();
+        const metrics = await mRes.text();
+        const badge = document.getElementById("status-badge");
+        badge.textContent = health.spot_healthy ? "GPU Spot Healthy" : "Fallback Mode (CPU Queue)";
+        badge.className = "badge " + (health.spot_healthy ? "badge-ok" : "badge-warn");
+        document.getElementById("active-pool").textContent = health.active_pool || "-";
+        document.getElementById("req-total").textContent = parseMetric(metrics, "vllm_router_requests_total");
+        document.getElementById("req-spot").textContent = parseMetric(metrics, "vllm_spot_requests_total");
+        document.getElementById("req-fallback").textContent = parseMetric(metrics, "vllm_fallback_requests_total");
+        document.getElementById("evictions").textContent = parseMetric(metrics, "vllm_spot_evictions_total");
+        document.getElementById("metrics-raw").textContent = metrics.trim();
+        document.getElementById("last-updated").textContent = new Date().toLocaleTimeString();
+      } catch (e) {
+        document.getElementById("status-badge").textContent = "Disconnected";
+      }
+    }
+    refresh();
+    setInterval(refresh, 2000);
+  </script>
+</body>
+</html>
